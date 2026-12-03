@@ -21,6 +21,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseStaticFiles();
+app.MapStaticAssets();
 
 app.MapHub<GameHub>("/gamehub");
 app.MapFallbackToFile("index.html");
