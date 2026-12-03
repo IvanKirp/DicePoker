@@ -1,0 +1,98 @@
+@using DicePoker.Shared
+@using DicePoker.Services
+@inject DicePokerClient Game
+@implements IDisposable
+
+@if (Game.State is { } state)
+{
+    @if (state.IsGameOver)
+    {
+        <section class="game-over-card">
+            <span class="eyebrow">Партия завершена</span>
+            <h1>Игра окончена</h1>
+            <p class="game-result">@(state.IsDraw ? $"Ничья: {state.WinnerName}" : $"Победитель: {state.WinnerName}")</p>
+            <p class="muted">@state.Message</p>
+            <div class="results-table">
+                <div class="result-row result-header"><strong>Игрок</strong><strong>Обязательная</strong><strong>Произвольная</strong><strong>Итого</strong></div>
+                @foreach (var player in state.Players.OrderByDescending(player => player.TotalScore))
+                {
+                    <div class="result-row @(player.Name == state.WinnerName ? "winner" : "")">
+                        <span>@player.Name</span><span>@player.MandatoryTotal</span><span>@player.FreeTotal</span><strong>@player.TotalScore</strong>
+                    </div>
+                }
+            </div>
+            <button class="btn btn-primary" @onclick="Leave">Вернуться в комнату</button>
+        </section>
+    }
+    else
+    {
+        <section class="game-board">
+            <div class="game-header">
+                <div>
+                    <span class="eyebrow">Комната @state.RoomCode</span>
+                    <h1>Покер на костях</h1>
+                    <p class="muted">Ход игрока: <strong>@state.CurrentPlayerName</strong></p>
+                </div>
+                <div class="phase-badge">@(state.Phase == GamePhase.Mandatory ? "Обязательная программа" : "Произвольная программа")</div>
+            </div>
+
+            <div class="score-strip">
+                <span>Ваша серия: <strong>@(MyBoard?.Phase == GamePhase.Mandatory ? "обязательная" : "произвольная")</strong></span>
+                <span>Обязательная: <strong>@MyBoard?.MandatoryTotal</strong></span>
+                <span>Произвольная: <strong>@MyBoard?.FreeTotal</strong></span>
+                <span>Всего: <strong>@MyBoard?.TotalScore</strong></span>
+            </div>
+
+            <div class="dice-panel">
+                <div class="panel-title"><strong>Кости текущего хода</strong><span>Бросок @state.RollNumber из 3</span></div>
+                <div class="dice-row">
+                    @for (var i = 0; i < Math.Min(state.Dice.Count, state.Held.Count); i++)
+                    {
+                        var index = i;
+                        <button class="die @(held[index] ? "held" : "")" @onclick="() => ToggleHold(index)" disabled="@(!IsMyTurn(state))">
+                            <span>@state.Dice[index]</span><small>@(held[index] ? "удержана" : "нажмите, чтобы удержать")</small>
+                        </button>
+                    }
+                </div>
+                <button class="btn btn-primary roll-button" @onclick="Roll" disabled="@(!IsMyTurn(state) || state.RollNumber >= 3)">@(state.RollNumber == 0 ? "Сделать первый бросок" : "Бросить выбранные кости")</button>
+            </div>
+
+            <div class="score-layout">
+                <div class="score-card">
+                    <div class="panel-title"><strong>Выберите категорию</strong><span>Результат можно записать с 0 очков</span></div>
+                    <div class="category-list">
+                        @foreach (var entry in MyBoard?.Scores ?? Array.Empty<ScoreEntry>())
+                        {
+                            <button class="category-row @(entry.IsAvailable ? "available" : "used")" @onclick="() => Select(entry.Category)" disabled="@(!entry.IsAvailable || !IsMyTurn(state) || state.RollNumber == 0)">
+                                <span>@entry.Title</span><strong>@(entry.Score?.ToString() ?? "—")</strong>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="score-card">
+                    <div class="panel-title"><strong>Игроки</strong><span>@state.Players.Count / 5</span></div>
+                    @foreach (var player in state.Players)
+                    {
+                        <div class="player-line @(player.Id == state.CurrentPlayerId ? "current" : "")">
+                            <span>@player.Name @(player.Id == state.MyPlayerId ? "(вы)" : "")</span><strong>@player.TotalScore</strong>
+                        </div>
+                    }
+                </div>
+            </div>
+            <p class="game-message">@state.Message</p>
+        </section>
+    }
+}
+
+@code {
+    private bool[] held = new bool[5];
+    private PlayerBoard? MyBoard => Game.State?.Players.FirstOrDefault(player => player.Id == Game.State.MyPlayerId);
+    protected override void OnInitialized() => Game.Changed += Refresh;
+    private bool IsMyTurn(GameState state) => state.CurrentPlayerId == state.MyPlayerId;
+    private void Refresh() { held = Game.State?.Held.ToArray() ?? new bool[5]; InvokeAsync(StateHasChanged); }
+    private void ToggleHold(int index) { if (index < held.Length) held[index] = !held[index]; }
+    private async Task Roll() => await Game.RollAsync(held);
+    private async Task Select(ScoreCategory category) => await Game.SelectCategoryAsync(category);
+    private async Task Leave() => await Game.LeaveAsync();
+    public void Dispose() => Game.Changed -= Refresh;
+}

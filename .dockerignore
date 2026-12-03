@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.vs/
+.git/
+.gitignore
+*.user
+*.suo
+*.pdf
+pdf_text.txt
+DicePoker.Tests/
+README.md

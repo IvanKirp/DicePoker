@@ -1,0 +1,27 @@
+﻿@inject IJSRuntime JS
+
+<Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+    <Found Context="routeData">
+        <ErrorBoundary>
+            <ChildContent>
+                <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
+            </ChildContent>
+            <ErrorContent Context="exception">
+                <div class="app-error">
+                    <h1>Не удалось отобразить страницу</h1>
+                    <p>Произошла ошибка приложения. Перезагрузите страницу и попробуйте снова.</p>
+                    <details>
+                        <summary>Техническая информация</summary>
+                        <pre>@exception.Message</pre>
+                    </details>
+                    <button class="btn btn-primary" @onclick="Reload">Перезагрузить</button>
+                </div>
+            </ErrorContent>
+        </ErrorBoundary>
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+</Router>
+
+@code {
+    private async Task Reload() => await JS.InvokeVoidAsync("location.reload");
+}

@@ -1,0 +1,63 @@
+﻿@page "/"
+@using DicePoker.Services
+@using DicePoker.Components
+@inject DicePokerClient Game
+@implements IDisposable
+
+<PageTitle>Покер на костях</PageTitle>
+
+<section class="home-page">
+    @if (Game.State is not { } state)
+    {
+        <section class="lobby">
+            <span class="eyebrow">SignalR · Blazor WebAssembly</span>
+            <h1>Покер на костях</h1>
+            <p class="lead">Соберите компанию от двух до пяти игроков и сыграйте по классическим правилам.</p>
+            <div class="join-card">
+                <label>Ваше имя<input @bind="playerName" maxlength="24" placeholder="Например, Анна" /></label>
+                <label>Код комнаты<input @bind="roomCode" maxlength="12" placeholder="Например, DICE123" /></label>
+                <button class="btn btn-primary join-button" @onclick="Join" disabled="@joining">@(joining ? "Подключение…" : "Войти в комнату")</button>
+                @if (!string.IsNullOrWhiteSpace(Game.ErrorMessage)) { <p class="error-text">@Game.ErrorMessage</p> }
+            </div>
+            <div class="rules-summary"><strong>Как играть</strong><span>Три броска за ход · можно удерживать кости · сначала единицы–шестёрки, затем комбинации.</span></div>
+        </section>
+    }
+    else if (!state.IsStarted)
+    {
+        <div class="waiting-card">
+            <span class="eyebrow">Комната @state.RoomCode</span>
+            <h1>Покер на костях</h1>
+            @if (state.Players.Count >= 2)
+            {
+                <p>Игроков подключено: @state.Players.Count. Можно начинать.</p>
+                <button class="btn btn-primary" @onclick="Start">Начать игру</button>
+            }
+            else
+            {
+                <p>Игроков: @state.Players.Count / 5. Нужны минимум два игрока.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <GameBoard />
+    }
+</section>
+
+@code {
+    private string playerName = "Игрок";
+    private string roomCode = "DICE";
+    private bool joining;
+
+    protected override void OnInitialized() => Game.Changed += Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    private async Task Join()
+    {
+        joining = true;
+        try { await Game.JoinAsync(roomCode, playerName); }
+        catch (Exception ex) { }
+        finally { joining = false; }
+    }
+    private async Task Start() => await Game.StartAsync();
+    public void Dispose() => Game.Changed -= Refresh;
+}

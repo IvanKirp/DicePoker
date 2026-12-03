@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DicePoker.Server/DicePoker.Server.csproj" />
+  <Project Path="DicePoker.Shared/DicePoker.Shared.csproj" />
+  <Project Path="DicePoker.Tests/DicePoker.Tests.csproj" />
+  <Project Path="DicePoker/DicePoker.csproj" />
+</Solution>
