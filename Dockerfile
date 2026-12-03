@@ -13,6 +13,11 @@ RUN dotnet publish "DicePoker.Server/DicePoker.Server.csproj" \
 	--no-restore \
 	/p:UseAppHost=false
 
+RUN framework_script=$(find /app/publish/wwwroot/_framework -maxdepth 1 -type f -name 'blazor.webassembly.*.js' | head -n 1) \
+	&& test -n "$framework_script" \
+	&& framework_name=$(basename "$framework_script") \
+	&& sed -i "s|_framework/blazor.webassembly#\[.{fingerprint}\].js|_framework/$framework_name|" /app/publish/wwwroot/index.html
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 ENV ASPNETCORE_ENVIRONMENT=Production
